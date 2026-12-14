@@ -9,7 +9,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from config import get_llm, get_embeddings
 
-MAX_PAGES = 60   # test with first 60 pages. Set to None to use the whole PDF.
+MAX_PAGES = None   # test with first 60 pages. Set to None to use the whole PDF.
 BATCH_SIZE = 40  # chunks per batch (free tier allows 30,000 embedding tokens per minute)
 
 prompt = ChatPromptTemplate.from_template(

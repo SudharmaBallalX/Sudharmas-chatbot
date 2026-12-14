@@ -1,25 +1,42 @@
-import os
-from pathlib import Path
-from dotenv import load_dotenv
-from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+import torch
+from langchain_huggingface import (
+    ChatHuggingFace,
+    HuggingFaceEmbeddings,
+    HuggingFacePipeline,
+)
 
-ENV_FILE = Path(__file__).parent / ".env"
-load_dotenv(ENV_FILE)
+CHAT_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
+EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
-CHAT_MODEL = "gemini-3.5-flash-lite"
-EMBED_MODEL = "models/gemini-embedding-001"
-
-
-def get_key():
-    key = os.getenv("GOOGLE_API_KEY")
-    if not key:
-        raise RuntimeError(f"GOOGLE_API_KEY not found. Looked for a .env file at: {ENV_FILE} (exists: {ENV_FILE.exists()})")
-    return key
+_chat_llm = None
+_embeddings = None
 
 
 def get_llm():
-    return ChatGoogleGenerativeAI(model=CHAT_MODEL, temperature=0.3, api_key=get_key())
+    global _chat_llm
+    if _chat_llm is None:
+        pipeline = HuggingFacePipeline.from_model_id(
+            model_id=CHAT_MODEL,
+            task="text-generation",
+            device_map="auto",
+            model_kwargs={"torch_dtype": "auto"},
+            pipeline_kwargs={
+                "max_new_tokens": 300,
+                "do_sample": False,
+                "return_full_text": False,
+            },
+        )
+        _chat_llm = ChatHuggingFace(llm=pipeline)
+    return _chat_llm
 
 
 def get_embeddings():
-    return GoogleGenerativeAIEmbeddings(model=EMBED_MODEL, api_key=get_key())
+    global _embeddings
+    if _embeddings is None:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        _embeddings = HuggingFaceEmbeddings(
+            model_name=EMBED_MODEL,
+            model_kwargs={"device": device},
+            encode_kwargs={"batch_size": 64, "normalize_embeddings": True},
+        )
+    return _embeddings
